@@ -5,26 +5,28 @@
 #include <random>
 #include <vector>
 
-using Vec = std::vector<double>;
+using namespace std;
+
+using Vec = vector<double>;
 
 static constexpr double EPS = 1e-12;
 
 Vec sorted_desc(Vec v) {
-    std::sort(v.begin(), v.end(), std::greater<double>());
+    sort(v.begin(), v.end(), greater<double>());
     return v;
 }
 
 double sum(const Vec& v) {
-    return std::accumulate(v.begin(), v.end(), 0.0);
+    return accumulate(v.begin(), v.end(), 0.0);
 }
 
 Vec normalize_and_sort(Vec v) {
-    for (double &x : v) x = std::max(0.0, x);
+    for (double &x : v) x = max(0.0, x);
     double s = sum(v);
     if (s < EPS) {
         // fallback: uniform
-        double u = 1.0 / std::max<size_t>(1, v.size());
-        std::fill(v.begin(), v.end(), u);
+        double u = 1.0 / max<size_t>(1, v.size());
+        fill(v.begin(), v.end(), u);
     } else {
         for (double &x : v) x /= s;
     }
@@ -55,7 +57,7 @@ bool majorizes(const Vec& x_in, const Vec& y_in) {
         if (cx + 1e-12 < cy) return false;
     }
     // totals should be ~equal
-    return std::abs(sum(x) - sum(y)) < 1e-9;
+    return abs(sum(x) - sum(y)) < 1e-9;
 }
 
 // Vidal optimal success probability for bipartite pure-state conversion.
@@ -77,7 +79,7 @@ double vidal_prob(const Vec& a_in, const Vec& b_in) {
     double best = 1.0;
     for (size_t k = 0; k < d; ++k) {
         if (Eb[k] < EPS) continue; // should not happen for valid Schmidt vectors
-        best = std::min(best, Ea[k] / Eb[k]);
+        best = min(best, Ea[k] / Eb[k]);
     }
     // clamp
     if (best < 0.0) best = 0.0;
@@ -86,8 +88,8 @@ double vidal_prob(const Vec& a_in, const Vec& b_in) {
 }
 
 // Sample a random catalyst on simplex using Dirichlet(alpha=1) via Gamma(1,1)=Exp(1).
-Vec sample_dirichlet(size_t m, std::mt19937_64& rng) {
-    std::exponential_distribution<double> expd(1.0);
+Vec sample_dirichlet(size_t m, mt19937_64& rng) {
+    exponential_distribution<double> expd(1.0);
     Vec v(m);
     for (size_t i = 0; i < m; ++i) v[i] = expd(rng);
     return normalize_and_sort(v);
@@ -108,7 +110,7 @@ Result optimize_catalyst(
     size_t local_steps = 2000,
     uint64_t seed = 12345
 ) {
-    std::mt19937_64 rng(seed);
+    mt19937_64 rng(seed);
 
     Vec from = normalize_and_sort(from_raw);
     Vec to   = normalize_and_sort(to_raw);
@@ -122,8 +124,8 @@ Result optimize_catalyst(
     double bestP = vidal_prob(from, to);
     Vec bestC; // empty => no catalyst
 
-    std::normal_distribution<double> noise(0.0, 0.02);
-    std::uniform_int_distribution<int> pick_idx;
+    normal_distribution<double> noise(0.0, 0.02);
+    uniform_int_distribution<int> pick_idx;
 
     for (size_t m = 2; m <= m_max; ++m) {
         // global random search
@@ -151,7 +153,7 @@ Result optimize_catalyst(
         // local polish: random perturbations around bestC_m
         if (!bestC_m.empty()) {
             Vec c = bestC_m;
-            pick_idx = std::uniform_int_distribution<int>(0, (int)m - 1);
+            pick_idx = uniform_int_distribution<int>(0, (int)m - 1);
 
             for (size_t t = 0; t < local_steps; ++t) {
                 Vec cand = c;
@@ -192,11 +194,11 @@ Result optimize_catalyst(
 }
 
 void print_vec(const Vec& v) {
-    std::cout << "(";
+    cout << "(";
     for (size_t i = 0; i < v.size(); ++i) {
-        std::cout << v[i] << (i + 1 < v.size() ? ", " : "");
+        cout << v[i] << (i + 1 < v.size() ? ", " : "");
     }
-    std::cout << ")";
+    cout << ")";
 }
 
 int main() {
@@ -205,21 +207,21 @@ int main() {
 
     {
         auto r = optimize_catalyst(psi, phi, /*m_max=*/6, /*samples=*/30000, /*local=*/2000, /*seed=*/1);
-        std::cout << "psi -> phi: P=" << r.prob
+        cout << "psi -> phi: P=" << r.prob
                   << " deterministic=" << (r.deterministic ? "yes" : "no")
                   << " catalyst=";
-        if (r.catalyst.empty()) std::cout << "(none)";
+        if (r.catalyst.empty()) cout << "(none)";
         else print_vec(r.catalyst);
-        std::cout << "\n";
+        cout << "\n";
     }
     {
         auto r = optimize_catalyst(phi, psi, /*m_max=*/6, /*samples=*/30000, /*local=*/2000, /*seed=*/2);
-        std::cout << "phi -> psi: P=" << r.prob
+        cout << "phi -> psi: P=" << r.prob
                   << " deterministic=" << (r.deterministic ? "yes" : "no")
                   << " catalyst=";
-        if (r.catalyst.empty()) std::cout << "(none)";
+        if (r.catalyst.empty()) cout << "(none)";
         else print_vec(r.catalyst);
-        std::cout << "\n";
+        cout << "\n";
     }
 
     return 0;
